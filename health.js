@@ -308,7 +308,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-a^
   else if(a==='h_close'){DRAFT=null;closeSheet()}
   else if(a==='h_test')doTest();
   else if(a==='h_save')doSave();
-  else if(a==='h_latest'){readForm();await saveCfg();const ok=await liveStart('taurus_test',{title:'Taurus Coach test',message:'Aftellen werkt',short:'1 min',secs:60});toast(ok?'Verstuurd: kijk naar je Dynamic Island of vergrendelscherm.':'Lukt niet: kies een telefoon en controleer de koppeling.',5000)}
+  else if(a==='h_latest'){readForm();if(DRAFT){CFG.la=DRAFT.la;CFG.laRest=DRAFT.laRest}await saveCfg();const ok=await liveStart('taurus_test',{title:'Taurus Coach test',message:'Aftellen werkt',short:'1 min',secs:60});toast(ok?'Verstuurd: kijk naar je Dynamic Island of vergrendelscherm.':'Lukt niet: kies een telefoon en controleer de koppeling.',5000)}
   else if(a==='h_pair')pairSheet();else if(a==='h_pairgo')pairGo();
   else if(a==='h_pcopy'){const ta=document.getElementById('h_pc');try{await navigator.clipboard.writeText(ta.value);toast('Gekopieerd.')}catch(e){ta.select();document.execCommand('copy');toast('Gekopieerd.')}}
   else if(a==='h_pshare'){try{await navigator.share({text:document.getElementById('h_pc').value})}catch(e){}}

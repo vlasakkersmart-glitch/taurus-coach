@@ -464,7 +464,7 @@ S:{name:'Ski — benen, billen & core',items:[[1,3,12,15,90,'3 tellen zakken, 1 
 function mkPlans(){const o={};for(const k in DEF_PLANS)o[k]={name:DEF_PLANS[k].name,items:DEF_PLANS[k].items.map(a=>({ex:a[0],sets:a[1],lo:a[2],hi:a[3],rest:a[4],rir:2,note:a[5]||''}))};return o}
 const PLAN_KEYS=()=>Object.keys(S.plans);
 function skiInfo(){const p=S.profile;if(!p.skiDate)return p.skiMode?{days:null,weeks:null,label:p.skiLabel||'wintersport',date:null,active:true}:null;const d=new Date(p.skiDate+'T00:00:00');const days=Math.ceil((d-new Date())/864e5);if(days<-14)return null;return{days,weeks:Math.max(0,Math.ceil(days/7)),label:p.skiLabel||'wintersport',date:d,active:!!p.skiMode&&days>=-14}}
-function defaults(){return{v:2,profile:{name:'',height:180,weight:80,targetWeight:80,targetBf:15,freq:3,minutes:60,level:'gemiddeld',goal:'spier',model:'TF-UF-PRO',maxPerSide:110,step:1.25,voice:true,round:false,skiMode:false,skiDate:'',skiLabel:'',chgW:2,varWeeks:0,restSound:'luid',motiv:true},
+function defaults(){return{v:2,profile:{name:'',height:180,weight:80,targetWeight:80,targetBf:15,freq:3,minutes:60,level:'gemiddeld',goal:'spier',model:'TF-UF-PRO',maxPerSide:110,step:2.5,voice:true,round:false,skiMode:false,skiDate:'',skiLabel:'',chgW:2,varWeeks:0,restSound:'luid',motiv:true},
 exPrefs:{},plans:mkPlans(),workouts:[],active:null,body:[],photos:[],setup:null,importLog:[],chat:[],checkin:null,rest:null,seeded:true,seededStrong:true,plansV2:true,lastBackup:null,ui:{tab:'vandaag',prog:'overzicht',progEx:32,hm:7,calOff:0,exCat:'alle',exQ:'',onlySetup:false,planKey:'A'}}}
 let S=defaults();
 let _db=null,_saveT=null,storeOK=true;
@@ -480,7 +480,7 @@ function saveNow(){if(!META.current)return false;const json=JSON.stringify(S);le
   idbSet(SKEY(META.current),json).then(()=>{storeOK=true}).catch(()=>{storeOK=false});
   try{const lite=json.length<4e6?json:JSON.stringify({...S,photos:[]});localStorage.setItem('taurus-coach:'+META.current,lite);ok=true}catch(e){}
   return ok}
-function save(){window._dirtyAt=Date.now();clearTimeout(_saveT);_saveT=setTimeout(saveNow,250)}
+function save(){fixStep();window._dirtyAt=Date.now();clearTimeout(_saveT);_saveT=setTimeout(saveNow,250)}
 function hydrate(raw){const d=JSON.parse(raw);const def=defaults();const o={...def,...d,profile:{...def.profile,...d.profile},ui:{...def.ui,...(d.ui||{})}};if(!o.plans.S)o.plans.S=mkPlans().S;return o}
 async function readState(id){let raw=null;try{raw=await idbGet(SKEY(id))}catch(e){storeOK=false}if(!raw){try{raw=localStorage.getItem('taurus-coach:'+id)}catch(e){}}return raw?hydrate(raw):null}
 async function load(){let m=null;try{m=await idbGet('meta')}catch(e){storeOK=false}if(!m){try{m=localStorage.getItem('taurus-meta')}catch(e){}}
@@ -504,7 +504,8 @@ async function recoverMeta(){const found={};try{const all=await idbAll('kv');for
   const ids=Object.keys(found);if(!ids.length)return false;META={profiles:ids.map(id=>{let n='Profiel';try{n=JSON.parse(found[id]).profile.name||n}catch(e){}return{id,name:n}}),current:null};saveMeta();return true}
 /* Schemaversie: v1 → v2 (2.0). Vóór de migratie wordt een kopie bewaard. */
 const SCHEMA=2;
-async function migrate(){const v=S.v||1;if(v>=SCHEMA)return;try{await idbSet('premig:'+META.current+':v'+v,JSON.stringify(S))}catch(e){}
+function fixStep(){if(S&&S.profile&&+S.profile.step===1.25&&!(S.ui&&S.ui.step25)){S.profile.step=2.5;S.ui=S.ui||{};S.ui.step25=1}}
+async function migrate(){fixStep();const v=S.v||1;if(v>=SCHEMA)return;try{await idbSet('premig:'+META.current+':v'+v,JSON.stringify(S))}catch(e){}
   if(v<2){S.ui.hp=S.ui.hp||'30';S.workouts.forEach(w=>{if(w.source==='app'&&!w.start&&/T\d\d:/.test(w.date||'')){w.start=new Date(w.date).getTime();w.end=w.start+(w.durationMin||0)*6e4}})}
   S.v=SCHEMA;saveNow()}
 async function switchProfile(id){if(S.active){toast('Rond eerst de lopende training af.');return}saveNow();META.current=id;saveMeta();S=(await readState(id))||defaults();await migrate();try{localStorage.setItem('taurus-last',id)}catch(e){}if(window.HEALTH)await HEALTH.load(id);S.ui.tab='vandaag';render();toast('Profiel: '+(S.profile.name||''))}
@@ -535,7 +536,7 @@ const pref=n=>S.exPrefs[n]||(S.exPrefs[n]={});
 const eff=s=>s.wR!=null&&s.w!=null?(s.w+s.wR)/2:(s.w??s.wR??0);
 const e1rm=(w,r)=>w*(1+Math.min(r,20)/30);
 const real=w=>w.source!=='ref';
-const stepRound=x=>{const st=+S.profile.step||1.25;return r2(Math.round(x/st)*st)};
+const stepRound=x=>{const st=+S.profile.step||2.5;return r2(Math.round(x/st)*st)};
 function cfgOf(n){const e=EXM[n];if(!e)return{seat:'?',leg:null,acc:'?'};const o=(S.exPrefs[n]||{}).ov||{};return{seat:o.seat??e.seat,leg:o.leg!==undefined?o.leg:e.leg,acc:o.acc??e.acc,pul:o.pul||e.pul||'',pl:o.pl||'',pr:o.pr||''}}
 function cfgKnown(n){const c=cfgOf(n);return c.seat!=='?'&&c.leg!==null&&c.acc!=='?'}
 
@@ -579,7 +580,7 @@ function sessionsFor(n,{ref=true,exclude,test=false}={}){const out=[];for(const 
   out.sort((a,b)=>b.w.date.localeCompare(a.w.date));return out}
 function lastPerf(n,exclude){const r=sessionsFor(n,{ref:false,exclude});if(r.length)return{...r[0],ref:false};const a=sessionsFor(n,{exclude});return a.length?{...a[0],ref:true}:null}
 function topSets(p){const top=Math.max(...p.sets.map(eff));return{top,at:p.sets.filter(s=>eff(s)>=top-0.01)}}
-function advise(item,rec){const step=+S.profile.step||1.25,max=+S.profile.maxPerSide||125;const ex=S.active?S.active.id:null;
+function advise(item,rec){const step=+S.profile.step||2.5,max=+S.profile.maxPerSide||125;const ex=S.active?S.active.id:null;
   const p=lastPerf(item.ex,ex);const low=rec&&rec.low;
   if(!p)return{w:null,reps:item.lo,kind:'new',msg:`Nog geen eerdere prestatie. Kies een weerstand waarmee je ${item.lo}–${item.hi} herhalingen haalt met ±2 herhalingen over.`};
   const {top,at}=topSets(p);const minR=Math.min(...at.map(s=>s.reps));
@@ -1224,9 +1225,10 @@ function vCoach(){const k=S.ui.planKey||'A',P=S.plans[k];const items=buildItems(
   <div class="card"><h2>Hoe Sophie adviseert</h2><div class="small">Double progression: haal je bij alle werksets de bovenkant van de herhalingsreeks (met ≥1 RIR), dan adviseert ze de volgende stap van ${kg(S.profile.step)} kg. Twee keer onder de onderkant: iets lichter. Bij matig herstel (check-in) geen verhoging en een set minder. Na 3 trainingen zonder vooruitgang meldt ze stagnatie. Echte, geregistreerde trainingen gaan altijd voor op referentiegegevens.</div></div>`}
 
 /* ---- Instellingen ---- */
-const APPV='3.9.7';
+const APPV='3.9.8';
 /* 'Nieuw in deze versie': nieuwste eerst; h = index van het onderwerp in HELP */
 const CHANGES=[
+ {v:'3.9.8',items:[['Weerstand gaat nu per 2,5 kg (zoals op je Taurus). Aan te passen bij Instellingen → Toestel.',null]]},
  {v:'3.9.7',items:[['3D-animaties voor 14 extra oefeningen die de coach voorstelt (o.a. één-arm press, fly, curl, kickback, rows, deadlift).',1],['Aftellen op je Dynamic Island voor oven en stoomoven (instellen bij Gezondheid → Koppeling beheren).',5]]},
  {v:'3.9.6',items:[['Oven: optie Nagaren aan te vinken, met eigen tijd.',5]]},
  {v:'3.9.5',items:[['Oven en stoomoven: temperatuur en kooktijd zelf kiezen met een keuzewiel; stopt daarna vanzelf.',5]]},
@@ -1352,7 +1354,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-a]');if(
   case'empty':S.active={id:uid(),date:localISO(),name:'Vrije training',planKey:null,source:'app',startedAt:Date.now(),pausedMs:0,pausedAt:null,exercises:[]};save();render();openAddEx();break;
   case'ci':{const c=S.checkin&&S.checkin.date===localISO().slice(0,10)?S.checkin:{date:localISO().slice(0,10),energy:3,sore:2,sleep:3,minutes:+S.profile.minutes||60};c[d.f]=+d.v;S.checkin=c;save();render();break}
   case'done':{const s=A.exercises[I].sets[J];markDone(I,J,!s.done);break}
-  case'kgd':{const s=A.exercises[I].sets[J];const st=+S.profile.step||1.25;const base=s.w!=null?s.w:(A.exercises[I].adv&&A.exercises[I].adv.w)||0;s.w=Math.max(0,r2(base+st*(+d.d)));save();const inp=document.querySelector(`input[data-f="w"][data-i="${I}"][data-j="${J}"]`);if(inp)inp.value=kg(s.w);break}
+  case'kgd':{const s=A.exercises[I].sets[J];const st=+S.profile.step||2.5;const base=s.w!=null?s.w:(A.exercises[I].adv&&A.exercises[I].adv.w)||0;s.w=Math.max(0,r2(base+st*(+d.d)));save();const inp=document.querySelector(`input[data-f="w"][data-i="${I}"][data-j="${J}"]`);if(inp)inp.value=kg(s.w);break}
   case'useprev':{const p=lastPerf(A.exercises[I].ex,A.id);const pv=p&&p.sets[J];if(pv){const s=A.exercises[I].sets[J];s.w=eff(pv);s.reps=pv.reps;save();updCard(I)}break}
   case'addset':{const e=A.exercises[I];const l=e.sets[e.sets.length-1];e.sets.push({type:'n',w:l?l.w:null,wR:l?l.wR:null,reps:null,ph:l?(l.reps||l.ph):e.item.lo,rir:null,done:false});save();updCard(I);break}
   case'setmenu':{const s=A.exercises[I].sets[J];sheet(`<h2>Set ${J+1}</h2><label class="lb">Type</label><div class="dial">${[['n','Normaal'],['w','Opwarm'],['d','Drop'],['f','Falen']].map(([k,l])=>`<button class="${s.type===k?'on':''}" data-a="settype" data-i="${I}" data-j="${J}" data-k="${k}">${l}</button>`).join('')}</div>
