@@ -276,6 +276,10 @@ function setupSheet(){DRAFT=DRAFT||{...emptyCfg(),...CFG,map:{...CFG.map},units:
    <button class="btn pri full" style="margin-top:14px" data-a="h_save">Opslaan en synchroniseren</button>`:''}
   ${c.url&&c.token?`<h2 style="margin-top:16px">Back-up in Home Assistant</h2><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" id="h_bk" ${c.haBackup?'checked':''} style="margin-top:3px"><span class="small">Na elke training (en minstens dagelijks) een volledige back-up van mijn trainingen, schema's, voeding en buikspieren in mijn eigen Home Assistant bewaren. Terugzetten kan via het welkomstscherm met je URL en token.</span></label>
    <div class="tiny mut" style="margin-top:4px">${CFG.haBackupOk?'Laatste back-up: '+fmtT(CFG.haBackupOk)+(CFG.haBackupKB?' ('+CFG.haBackupKB+' kB)':''):'Nog geen back-up in Home Assistant.'}${CFG.haBackupErr?' · fout: '+E(CFG.haBackupErr):''}</div>
+   <h2 style="margin-top:16px">Aftellen op je Dynamic Island</h2><div class="small mut">Via de Home Assistant-app op je iPhone (Live Activity). Werkt alleen als de HA-app op deze telefoon is ingelogd en Live Activities voor Home Assistant aan staan (iOS-instellingen → Home Assistant).</div>
+   <label class="lb">Telefoon</label><select class="f" id="h_la"><option value="">Uit</option>${(LA_TARGETS||[]).map(t=>`<option value="${E(t)}" ${c.la===t?'selected':''}>${E(t.replace('mobile_app_','').replace(/_/g,' '))}</option>`).join('')}${c.la&&!(LA_TARGETS||[]).includes(c.la)?`<option value="${E(c.la)}" selected>${E(c.la)}</option>`:''}</select>
+   <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" id="h_laR" ${c.laRest?'checked':''}><span class="small">Ook de rusttimer tijdens het trainen. Let op: dat zijn ±20 aftellers per training; iOS kan dat beperken.</span></label>
+   <button class="btn sm" style="margin-top:8px" data-a="h_latest">Test: 1 minuut aftellen</button>
    <h2 style="margin-top:16px">Herinneringen op je iPhone</h2><div class="small mut">Een website kan zelf geen meldingen sturen als hij dicht is. Via Home Assistant wel: de app zet de sensor <code>sensor.taurus_coach</code> in HA (laatste training, weekdoel, tekst van Sophie), en een automatisering stuurt om 18:30 een melding als je die dag nog moet trainen.</div>
    <label class="row" style="gap:8px;margin-top:10px;align-items:flex-start"><input type="checkbox" id="h_rem" ${c.remind?'checked':''} style="margin-top:3px"><span class="small">Ja, zet mijn trainingsstatus in Home Assistant (alleen datum, aantal trainingen en de herinneringstekst; geen gezondheidswaarden).</span></label>
    <div class="tiny mut" style="margin-top:6px">${CFG.remindOk?'Laatst bijgewerkt in HA: '+fmtT(CFG.remindOk):''}${CFG.remindErr?' · fout: '+E(CFG.remindErr):''}</div>
@@ -287,7 +291,7 @@ function setupSheet(){DRAFT=DRAFT||{...emptyCfg(),...CFG,map:{...CFG.map},units:
 function decodePair(v){try{const m=/TCK1\.([A-Za-z0-9_-]+)/.exec(v||'');if(!m)return null;const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));return j&&j.u&&j.t?j:null}catch(e){return null}}
 function encodePair(u,t){return'TCK1.'+btoa(unescape(encodeURIComponent(JSON.stringify({u,t})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function readForm(){const c=DRAFT;const pc=document.getElementById('h_code');const pj=pc&&decodePair(pc.value);if(pj){c.url=pj.u;c.token=pj.t;c.haBackup=true;const u0=document.getElementById('h_url');if(u0)u0.value=pj.u}const u=document.getElementById('h_url');const tk=document.getElementById('h_tok');const cs=document.getElementById('h_cons');
-  const rm=document.getElementById('h_rem');if(rm)c.remind=rm.checked;const bk=document.getElementById('h_bk');if(bk)c.haBackup=bk.checked;const w0=document.getElementById('h_wr0'),w1=document.getElementById('h_wr1');if(w0&&w1&&+w0.value<+w1.value)c.wr=[+w0.value,+w1.value];if(u&&!pj)c.url=u.value.trim();if(tk&&tk.value.trim())c.token=tk.value.trim();if(cs)c.consent=cs.checked?(c.consent||new Date().toISOString()):null;
+  const rm=document.getElementById('h_rem');if(rm)c.remind=rm.checked;const bk=document.getElementById('h_bk');if(bk)c.haBackup=bk.checked;const la=document.getElementById('h_la');if(la)c.la=la.value;const laR=document.getElementById('h_laR');if(laR)c.laRest=laR.checked;const w0=document.getElementById('h_wr0'),w1=document.getElementById('h_wr1');if(w0&&w1&&+w0.value<+w1.value)c.wr=[+w0.value,+w1.value];if(u&&!pj)c.url=u.value.trim();if(tk&&tk.value.trim())c.token=tk.value.trim();if(cs)c.consent=cs.checked?(c.consent||new Date().toISOString()):null;
   document.querySelectorAll('.h_map').forEach(s=>{c.map[s.dataset.m]=s.value||null;const o=(c.cands&&c.cands[s.dataset.m]||[]).find(x=>x.id===s.value);if(o)c.units[s.dataset.m]=o.unit})}
 const msg=(t,bad)=>{const el=document.getElementById('h_msg');if(el){el.innerHTML=t;el.style.color=bad?'var(--bad)':''}};
 async function doTest(){readForm();const c=DRAFT;try{c.url=normUrl(c.url)}catch(e){return msg(E(e.message),1)}
@@ -300,10 +304,11 @@ async function doSave(){readForm();const c=DRAFT;try{c.url=normUrl(c.url)}catch(
   const changed=JSON.stringify(c.map)!==JSON.stringify(CFG.map);CFG={...c};delete CFG.cands;await saveCfg();DRAFT=null;closeSheet();if(typeof render==='function')render();
   pushT=0;pushState();if(CFG.haBackup)haBackup(true);toast('Synchroniseren…',3000);const r=await sync({full:changed||!HD.lastOk});toast(r.err?'Synchronisatie mislukt: '+r.err:`Gesynchroniseerd: ${r.added||0} nieuwe metingen.`,4500);if(S.ui.tab==='gezondheid'||S.ui.tab==='vandaag')render()}
 document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-a^="h_"]');if(!t)return;const a=t.dataset.a;
-  if(a==='h_setup'){DRAFT=null;setupSheet()}
+  if(a==='h_setup'){DRAFT=null;setupSheet();if(LA_TARGETS===null&&CFG&&CFG.url&&CFG.token)laTargets().then(()=>{if(document.getElementById('h_la'))setupSheet()})}
   else if(a==='h_close'){DRAFT=null;closeSheet()}
   else if(a==='h_test')doTest();
   else if(a==='h_save')doSave();
+  else if(a==='h_latest'){readForm();await saveCfg();const ok=await liveStart('taurus_test',{title:'Taurus Coach test',message:'Aftellen werkt',short:'1 min',secs:60});toast(ok?'Verstuurd: kijk naar je Dynamic Island of vergrendelscherm.':'Lukt niet: kies een telefoon en controleer de koppeling.',5000)}
   else if(a==='h_pair')pairSheet();else if(a==='h_pairgo')pairGo();
   else if(a==='h_pcopy'){const ta=document.getElementById('h_pc');try{await navigator.clipboard.writeText(ta.value);toast('Gekopieerd.')}catch(e){ta.select();document.execCommand('copy');toast('Gekopieerd.')}}
   else if(a==='h_pshare'){try{await navigator.share({text:document.getElementById('h_pc').value})}catch(e){}}
@@ -354,6 +359,13 @@ const slug=x=>(x||'profiel').toLowerCase().normalize('NFD').replace(/[\u0300-\u0
 function backupPayload(){return{...S,photos:[],active:null,type:'taurus-backup',exported:(typeof localISO==='function'?localISO():new Date().toISOString()),via:'homeassistant',
   family:window.VOED?VOED.exportData():null,abs:window.BUIK?BUIK.exportData():null}}
 let bkBusy=false;
+/* Live Activity (Dynamic Island) via de Home Assistant-app: notify met live_update + chronometer */
+let LA_TARGETS=null;
+async function laTargets(){try{const sv=await ha('/api/services');const n=(sv||[]).find(d=>d.domain==='notify');LA_TARGETS=n?Object.keys(n.services).filter(k=>k.startsWith('mobile_app_')):[]}catch(e){LA_TARGETS=[]}return LA_TARGETS}
+async function liveStart(tag,o){if(!(CFG&&CFG.url&&CFG.token)||!CFG.la)return false;if(o.rest&&!CFG.laRest)return false;
+  const data={tag,live_update:true,chronometer:true,when:Math.round(o.secs),when_relative:true,critical_text:o.short||'',notification_icon:o.icon||'mdi:timer-outline',notification_icon_color:o.color||'#a5b4fc',progress_bar_color:o.color||'#a5b4fc',background_color:'#101828',text_color:'#FFFFFF',progress:0,progress_max:Math.round(o.secs),progress_bar_direction:'increasing'};
+  try{await wsRun(CFG,{type:'call_service',domain:'notify',service:CFG.la,service_data:{title:o.title,message:o.message||o.title,data}});return true}catch(e){return false}}
+async function liveEnd(tag){if(!(CFG&&CFG.url&&CFG.token)||!CFG.la||(tag==='taurus_rust'&&!CFG.laRest))return;try{await wsRun(CFG,{type:'call_service',domain:'notify',service:CFG.la,service_data:{message:'clear_notification',data:{tag}}})}catch(e){}}
 /* automatische back-up: bij het wegleggen van de app (als er iets veranderd is), elk half uur zolang hij open staat, na elke training en bij openen als de laatste >20 u oud is. Een webapp kan niet 's nachts draaien als hij dicht is. */
 async function autoBackup(){if(!CFG||!CFG.haBackup||!window._dirtyAt)return;const last=CFG.haBackupOk||0;if(window._dirtyAt<=last||Date.now()-last<10*60e3)return;try{await haBackup(true)}catch(e){}}
 if(typeof document!=='undefined'&&!(window.__TEST__)){document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')autoBackup()});setInterval(autoBackup,30*60e3)}
@@ -393,6 +405,6 @@ function exportData(){return HD?{v:1,series:HD.series,daily:HD.daily}:null}
 async function importData(d){if(!d||!d.series)return 0;let n=0;for(const m in d.series){if(!METRICS[m]||!Array.isArray(d.series[m]))continue;n+=addSamples(m,d.series[m].filter(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))}
   for(const m in (d.daily||{})){if(!METRICS[m])continue;const t=HD.daily[m]||(HD.daily[m]={});for(const k in d.daily[m])if(t[k]==null&&isFinite(d.daily[m][k]))t[k]=d.daily[m][k]}await saveHD();return n}
 
-window.HEALTH={haWS:async msg=>{if(!CFG||!CFG.url||!CFG.token)throw new Error('Niet gekoppeld met Home Assistant.');return wsRun(CFG,msg)},hasHA:()=>!!(CFG&&CFG.url&&CFG.token),range,haBackup,restoreSheet,METRICS,haGet:async p=>{if(!CFG||!CFG.url||!CFG.token)throw new Error('Koppel eerst Home Assistant (Gezondheid → Koppelen).');return ha(p)},pushState,load,sync,autoSync,view,todayCard,settingsCard,answer,insights,recovery,readiness,weekStats,backupWarn,autoBackup,hrBlock,linkWorkout,exportData,importData,configured,
+window.HEALTH={haWS:async msg=>{if(!CFG||!CFG.url||!CFG.token)throw new Error('Niet gekoppeld met Home Assistant.');return wsRun(CFG,msg)},hasHA:()=>!!(CFG&&CFG.url&&CFG.token),range,haBackup,restoreSheet,METRICS,haGet:async p=>{if(!CFG||!CFG.url||!CFG.token)throw new Error('Koppel eerst Home Assistant (Gezondheid → Koppelen).');return ha(p)},pushState,load,sync,autoSync,view,todayCard,settingsCard,answer,insights,recovery,readiness,weekStats,backupWarn,liveStart,liveEnd,laTargets,autoBackup,hrBlock,linkWorkout,exportData,importData,configured,
   _t:{encodePair,decodePair,pairGo,setWS:f=>{wsImpl=f},normUrl,discover,score,addSamples,days,trend,conv,plausible,wWindow,hrFor,linkAll,setState:(c,h)=>{CFG={...emptyCfg(),...c};HD={...emptyHD(),...h}},get HD(){return HD},get CFG(){return CFG}}};
 })();

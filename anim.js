@@ -281,6 +281,38 @@ async function mount(el,n){unmount();const base=SP[n];if(!base)return;
   cur={renderer,scene,onR,raf:0};cur.raf=requestAnimationFrame(frame);
   // test-hook (alleen voor ontwikkeling)
   cur.debug=(pp,thv,err)=>{if(thv!=null)th=thv;playing=false;pManual=pp;errOn=!!err;frame(performance.now());cancelAnimationFrame(cur.raf)}}
+/* ---------- aanvulling v3.9.7: oefeningen die de coach voorstelt ---------- */
+const ONE_SEAT_OUT=[-.20,.72,.42],ONE_SEAT_IN=[-.20,.70,.22];
+const SP2={
+33:D(SEAT_OUT,{lean:[-5,-5],hands:{s:[.29,1.10,.12],e:[.19,1.13,.70]},handsR:ONE_SEAT_OUT,ePole:[1,-.35,-.6],ePoleR:[-1,-.6,.2],anchor:{type:'arm',p:[.62,1.10,0]},cables:[['armL','handL']],grip:'x',prim:['borst'],sec:['triceps','schouders','buik'],phase:PUSH,
+  err:{label:'Romp draait en komt mee naar voren',lean:[-5,12]}}),
+37:D(SEAT_OUT,{lean:[-5,-5],hands:{s:[.66,1.10,.12],m:[.62,1.12,.62],e:[.08,1.12,.60]},handsR:ONE_SEAT_OUT,ePole:[.3,-1,-.7],ePoleR:[-1,-.6,.2],anchor:{type:'arm',p:[.70,1.08,-.08]},cables:[['armL','handL']],grip:'y',prim:['borst'],sec:['schouders'],phase:['Arm naar het midden','Gecontroleerd openen'],
+  err:{label:'Elleboog buigen (press in plaats van fly)',hands:{s:[.40,1.10,.10],e:[.12,1.12,.55]},ePole:[1,-.3,-.6]}}),
+44:D(SEAT_IN,{lean:[-12,-14],hands:{s:[.18,1.74,.34],e:[.24,1.16,.34]},handsR:ONE_SEAT_IN,ePole:[.6,-1,.4],ePoleR:[-1,-.6,0],anchor:{type:'towerH'},cables:[['topL','handL']],grip:'x',prim:['rug'],sec:['biceps'],phase:PULL,
+  err:{label:'Ver achterover hangen en zwaaien',lean:[-12,-32]}}),
+49:D(SEAT_OUT,{lean:[-4,-4],hands:{s:[.16,1.76,.04],m:[.20,1.58,.52],e:[.18,1.02,.50]},ePole:[1,0,0],anchor:{type:'towerH'},grip:'y',prim:['rug'],sec:['borst','triceps'],phase:['Armen naar voren en omlaag','Terug omhoog'],
+  err:{label:'Ellebogen buigen',hands:{s:[.16,1.76,.04],e:[.20,1.20,.32]},ePole:[1,-.6,0]}}),
+55:D(STAND_PAD,{lean:[3,-2],hands:{s:[.20,1.22,.26],e:[.27,1.18,.62]},ePole:[1,.1,.3],anchor:{type:'arm',p:[.20,1.24,.04]},grip:'x',prim:['rug'],sec:['schouders','biceps'],phase:PULL,
+  err:{label:'Romp hangt achterover',lean:[3,-16]}}),
+57:D(STAND_PAD,{lean:[3,-2],hands:{s:[.15,1.18,.26],e:[.15,1.04,.64]},ePole:[.1,-1,.6],anchor:{type:'arm',p:[.20,1.24,.04]},grip:'x',prim:['rug'],sec:['biceps'],phase:PULL,
+  err:{label:'Ellebogen wijd naar buiten',ePole:[1,.2,.3]}}),
+59:D(STAND_IN,{pelvis:[0,.99,.62],feet:[.15,.08,.62],lean:[8,8],hands:{s:[.38,1.66,.32],e:[.34,1.00,.42]},ePole:[1,0,.2],anchor:{type:'tower',bar:1.0,at:.30},grip:'bar',prim:['rug'],sec:['triceps','buik'],phase:['Stang naar je heupen','Terug omhoog'],
+  err:{label:'Ellebogen buigen en romp naar voren',lean:[8,28]}}),
+64:D(STAND_OUT,{lean:[0,0],hands:{s:[.20,.86,.46],e:[.20,1.42,.92]},ePole:[1,0,0],anchor:{type:'low'},grip:'x',prim:['schouders'],sec:[],phase:LIFT,
+  err:{label:'Zwaaien met de romp',lean:[0,-12]}}),
+82:D(STAND_OUT,{lean:[0,0],hands:{s:[.22,.86,.46],e:[.22,1.28,.58]},handsR:[-.22,.88,.44],ePole:[0,-1,-.5],ePoleR:[0,-1,-.5],anchor:{type:'low'},cables:[['lowL','handL']],grip:'x',prim:['biceps'],sec:['onderarmen'],phase:['Curlen','Laten zakken'],
+  err:{label:'Elleboog komt naar voren',hands:{s:[.22,.86,.46],e:[.22,1.38,.78]}}}),
+99:D(STAND_IN,{pelvis:[0,.99,.66],feet:[.15,.08,.64],lean:[30,30],hands:{s:[.20,1.00,.46],e:[.20,1.00,.86]},handsR:[-.18,1.05,.16],ePole:[0,.1,1],ePoleR:[-1,-.5,-.3],anchor:{type:'arm',p:[.20,1.10,.04]},cables:[['armL','handL']],grip:'x',prim:['triceps'],sec:[],phase:['Naar achteren strekken','Terug'],
+  err:{label:'Bovenarm zakt en zwaait mee',hands:{s:[.20,.86,.36],e:[.20,.90,.90]}}}),
+12:D(STAND_IN,{pelvis:[0,.99,.74],lean:[25,25],hands:[.18,1.05,.14],ePole:[0,-1,.2],feet:[.12,.08,.74],feetR:{s:[-.12,.09,.78],e:[-.12,.42,1.20]},kPole:[0,0,-1],kPoleR:[0,-1,0],anchor:{type:'none'},cables:[['lowR','footR']],grip:'none',prim:['billen'],sec:['hamstrings'],phase:['Been naar achteren','Terug'],
+  err:{label:'Holle rug, been te hoog',lean:[25,8],feetR:{s:[-.12,.09,.78],e:[-.12,.70,1.15]}}}),
+13:D(STAND_IN,{pelvis:[0,.99,.74],lean:[25,25],hands:[.18,1.05,.14],ePole:[0,-1,.2],feet:[.12,.08,.74],feetR:{s:[-.12,.48,.56],e:[-.12,.32,1.16]},kPole:[0,0,-1],kPoleR:[0,-.3,-1],anchor:{type:'none'},cables:[['lowR','footR']],grip:'none',prim:['billen'],sec:['quads','hamstrings'],phase:['Been naar achteren strekken','Terug buigen'],
+  err:{label:'Romp beweegt mee',lean:[25,8]}}),
+27:D(SEAT_OUT,{lean:[-8,-8],hands:[.24,.62,.25],ePole:[1,-.3,-.3],feet:[.17,.08,.68],feetR:{s:[-.17,.52,.66],e:[-.17,.54,1.02]},kPole:[0,.4,1],kPoleR:[0,1,.3],anchor:{type:'none'},cables:[['lowR','footR']],grip:'none',prim:['quads'],sec:['billen'],phase:['Voet naar voren duwen','Terug'],
+  err:{label:'Knie helemaal op slot',feetR:{s:[-.17,.52,.66],e:[-.17,.56,1.12]}}}),
+7:D(STAND_IN,{pelvis:{s:[0,.72,.64],e:[0,.99,.52]},feet:[.15,.08,.52],kPole:[.2,0,-1],lean:[42,0],hands:{s:[.20,.48,.42],e:[.20,.86,.48]},ePole:[1,0,0],anchor:{type:'lowbar',bar:.9,at:.30},grip:'bar',prim:['billen','hamstrings'],sec:['onderrug','rug'],phase:['Omhoog komen','Gecontroleerd zakken'],
+  err:{label:'Ronde rug',lean:[55,0]}})};
+Object.assign(SP,SP2);
 Object.assign(SP,ABS);
 window.TaurusAnim={has:n=>!!SP[n],list:Object.keys(SP).filter(k=>!isNaN(k)).map(Number),mount,unmount,debug:(p,th,err)=>cur&&cur.debug(p,th,err)};
 })();

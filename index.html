@@ -825,11 +825,12 @@ function markDone(i,j,val){const a=S.active;const e=a.exercises[i],s=e.sets[j];
   }else{s.done=false}
   save();updCard(i);return true}
 function cfgAt(i){const a=S.active;let cur=startCfg();for(let k=0;k<=i;k++)cur=transition(cur,a.exercises[k].ex).next;return cur}
-function startRest(sec){S.rest={end:Date.now()+sec*1000,total:sec};save();renderRest()}
+function laEndRest(){if(window.HEALTH&&HEALTH.liveEnd)HEALTH.liveEnd('taurus_rust')}
+function startRest(sec){S.rest={end:Date.now()+sec*1000,total:sec};save();renderRest();if(window.HEALTH&&HEALTH.liveStart)HEALTH.liveStart('taurus_rust',{rest:true,title:'Rust',message:'Volgende set zo meteen',short:mmss(sec),secs:sec,icon:'mdi:dumbbell',color:'#a5b4fc'})}
 function finishWorkout(){const a=S.active;if(!a)return;const end=Date.now();const paused=a.pausedMs+(a.pausedAt?end-a.pausedAt:0);
   const w={id:a.id,date:a.date,start:a.startedAt,end,name:a.name,planKey:a.planKey,source:'app',test:!!a.test,durationMin:Math.max(1,Math.round((end-a.startedAt-paused)/6e4)),checkin:a.checkin,notes:a.notes||'',
     exercises:a.exercises.map(e=>({ex:e.ex,note:e.note,superset:e.superset,sets:e.sets.filter(s=>s.done).map(s=>({type:s.type,w:s.w,wR:s.wR,reps:s.reps,rir:s.rir,done:true}))})).filter(e=>e.sets.length)};
-  S.active=null;S.rest=null;wake(false);if(!w.exercises.length){save();render();toast('Training verwijderd (geen voltooide sets).');return}
+  S.active=null;if(S.rest)laEndRest();S.rest=null;wake(false);if(!w.exercises.length){save();render();toast('Training verwijderd (geen voltooide sets).');return}
   S.workouts.push(w);recomputePRs();save();snapshot('training');render();renderRest();showSummary(w.id);if((w.prs||[]).length&&!w.test)setTimeout(confetti,350);if(window.HEALTH){HEALTH.pushState();HEALTH.haBackup(true);if(!w.test)setTimeout(()=>HEALTH.linkWorkout(w),60000)}}
 function summaryText(w){const lines=[],better=[],worse=[];
   for(const e of w.exercises){if(e.ex==null)continue;const prev=sessionsFor(e.ex,{ref:false,exclude:w.id}).filter(s=>s.w.date<w.date)[0];const cur=e.sets.filter(s=>s.type!=='w');if(!cur.length)continue;
@@ -845,7 +846,7 @@ window.addEventListener('pagehide',saveNow);
 let restFired=false;
 setInterval(()=>{const el=document.getElementById('elapsed');if(el&&S.active){const a=S.active;const now=a.pausedAt||Date.now();el.textContent=mmss((now-a.startedAt-a.pausedMs)/1000)}
   if(S.rest){const left=(S.rest.end-Date.now())/1000;const t=document.getElementById('restt');if(t)t.textContent=mmss(left);const b=document.getElementById('restb');if(b)b.style.width=Math.max(0,100*left/S.rest.total)+'%';
-    if(left<=0&&!restFired){restFired=true;S.rest=null;save();renderRest();restAlarm()}else if(left>0){restFired=false;const sec=Math.ceil(left);if(sec!==window._lastTick){window._lastTick=sec;if(sec===10)tick(false);if(sec<=3&&sec>=1)tick(sec===1)}}}},250);
+    if(left<=0&&!restFired){restFired=true;S.rest=null;save();renderRest();restAlarm();laEndRest()}else if(left>0){restFired=false;const sec=Math.ceil(left);if(sec!==window._lastTick){window._lastTick=sec;if(sec===10)tick(false);if(sec<=3&&sec>=1)tick(sec===1)}}}},250);
 
 /* ---------------- MOTIVATIE ---------------- */
 function coachState(){const ws=S.workouts.filter(real).sort((a,b)=>b.date.localeCompare(a.date));const last=ws[0];const wk=wkStart();const done=ws.filter(w=>new Date(w.date)>=wk).length;const goal=+S.profile.freq||3;
@@ -976,9 +977,12 @@ const HELP=[
 <li><b>Diensten</b>: Patricia's diensten komen uit haar agenda Werk; alleen afspraken met “werken” tellen.</li></ul>`],
 ['🔥','Oven en stoomoven',`<ol><li>Druk op het apparaat op <b>Start op afstand</b> (Home Connect-knop). Wacht daarna een minuut.</li>
 <li>Open het recept. Oranje blok 🔥 = oven, blauw blok ♨️ = stoomoven.</li>
-<li><b>Nu voorverwarmen</b> zet de oven op de juiste stand; de Keuken-hub meldt als hij warm is.</li>
-<li><b>Stomen starten</b>: eerst water in het reservoir en de groente erin. Hij stopt vanzelf na de tijd uit het recept.</li>
+<li>Tik op <b>Nu voorverwarmen</b> of <b>Stomen starten</b>. Je krijgt een voorstel uit het recept; met de keuzewielen pas je <b>temperatuur</b> en <b>tijd</b> aan.</li>
+<li>Na de ingestelde tijd stopt het apparaat vanzelf. Kies bij de oven ‘geen’ als je hem zelf wilt uitzetten.</li>
+<li><b>Nagaren</b>: vink het aan en kies 5–30 min. De oven gaat zoveel eerder uit en het eten gaart na in de restwarmte (deur dicht). De app laat zien hoe laat het klaar is.</li>
+<li>Stoomoven: eerst water in het reservoir en de groente erin.</li>
 <li><b>Status</b> toont temperatuur en of Start op afstand aan staat; <b>Stoppen</b> zet hem uit.</li></ol>
+<p><b>Aftellen op je Dynamic Island</b>: kies bij Gezondheid → Koppeling beheren je telefoon. Daarna telt de oven of stoomoven af op je vergrendelscherm en Dynamic Island. De rusttimer kan ook (vinkje). Hiervoor moet de Home Assistant-app op je iPhone ingelogd zijn en Live Activities aan staan.</p>
 <p>Tik niet vaak snel achter elkaar: Bosch staat max. 50 opdrachten per minuut toe voor al je apparaten samen.</p>`],
 ['💾','Back-up',`<p>De back-up naar Home Assistant gaat vanzelf: na elke training, als je de app wegklikt na een wijziging, elk half uur en elke dag bij openen. De vorige versie wordt ook bewaard.</p>
 <p>Zelf een extra back-up: Instellingen → <b>Nu back-up maken</b>. Is de laatste ouder dan 3 dagen, dan zie je een melding op Vandaag.</p>
@@ -1220,9 +1224,12 @@ function vCoach(){const k=S.ui.planKey||'A',P=S.plans[k];const items=buildItems(
   <div class="card"><h2>Hoe Sophie adviseert</h2><div class="small">Double progression: haal je bij alle werksets de bovenkant van de herhalingsreeks (met ≥1 RIR), dan adviseert ze de volgende stap van ${kg(S.profile.step)} kg. Twee keer onder de onderkant: iets lichter. Bij matig herstel (check-in) geen verhoging en een set minder. Na 3 trainingen zonder vooruitgang meldt ze stagnatie. Echte, geregistreerde trainingen gaan altijd voor op referentiegegevens.</div></div>`}
 
 /* ---- Instellingen ---- */
-const APPV='3.9.4';
+const APPV='3.9.7';
 /* 'Nieuw in deze versie': nieuwste eerst; h = index van het onderwerp in HELP */
 const CHANGES=[
+ {v:'3.9.7',items:[['3D-animaties voor 14 extra oefeningen die de coach voorstelt (o.a. één-arm press, fly, curl, kickback, rows, deadlift).',1],['Aftellen op je Dynamic Island voor oven en stoomoven (instellen bij Gezondheid → Koppeling beheren).',5]]},
+ {v:'3.9.6',items:[['Oven: optie Nagaren aan te vinken, met eigen tijd.',5]]},
+ {v:'3.9.5',items:[['Oven en stoomoven: temperatuur en kooktijd zelf kiezen met een keuzewiel; stopt daarna vanzelf.',5]]},
  {v:'3.9.4',items:[['Je ziet nu na een update wat er nieuw is (dit kaartje).',null]]},
  {v:'3.9.3',items:[['Handleiding in de app: de ?-knop op het startscherm.',0]]},
  {v:'3.9.2',items:[['Oven en stoomoven worden niet meer door elkaar gehaald; duidelijkere foutmelding.',5]]},
@@ -1377,7 +1384,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-a]');if(
   case'discard':sheet(`<h2>Training verwijderen?</h2><div class="small mut">Alle sets van deze training gaan verloren.</div><div class="grid2" style="margin-top:14px"><button class="btn" data-a="close">Annuleren</button><button class="btn bad" data-a="discard2">Verwijderen</button></div>`);break;
   case'discard2':S.active=null;S.rest=null;wake(false);save();closeSheet();render();break;
   case'rest':S.rest.end+=(+d.d)*1000;S.rest.total=Math.max(S.rest.total,(S.rest.end-Date.now())/1000);save();break;
-  case'reststop':S.rest=null;save();renderRest();break;
+  case'reststop':S.rest=null;save();renderRest();laEndRest();break;
   case'alarmoff':closeAlarm();break;
   case'testalarm':audio();restAlarm();break;
   case'motivgo':closeMotiv();startWorkout(d.k);break;
