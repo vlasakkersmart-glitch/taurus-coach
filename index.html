@@ -575,7 +575,7 @@ function optimizeOrder(items,start=startCfg()){
   return order.reverse().map(k=>items[k])}
 
 /* ---------------- ENGINE: historie, progressie, records ---------------- */
-function sessionsFor(n,{ref=true,exclude,test=false}={}){const out=[];for(const w of S.workouts){if(w.id===exclude)continue;if(w.test&&!test)continue;if(!ref&&w.source==='ref')continue;
+function sessionsFor(n,{ref=true,exclude,test=false}={}){const out=[];for(const w of S.workouts){if(w.id===exclude)continue;if((w.test||w.recovery)&&!test)continue;if(!ref&&w.source==='ref')continue;
   for(const e of w.exercises)if(e.ex===n){const sets=e.sets.filter(s=>s.done&&s.type!=='w'&&s.reps>0);if(sets.length)out.push({w,e,sets})}}
   out.sort((a,b)=>b.w.date.localeCompare(a.w.date));return out}
 function lastPerf(n,exclude){const r=sessionsFor(n,{ref:false,exclude});if(r.length)return{...r[0],ref:false};const a=sessionsFor(n,{exclude});return a.length?{...a[0],ref:true}:null}
@@ -597,7 +597,7 @@ function advise(item,rec){const step=+S.profile.step||2.5,max=+S.profile.maxPerS
   return{w:top,reps:tgt,kind:'same',p,msg:`Vorige keer ${at.map(s=>s.reps).join('/')} met ${fmtKg(top)}. Probeer vandaag ${tgt}.`}}
 function stagnation(n){const rs=sessionsFor(n,{ref:false}).slice(0,4);if(rs.length<4)return null;const b=rs.map(s=>Math.max(...s.sets.map(x=>e1rm(eff(x),x.reps))));
   if(b[0]<=b[3]*1.005&&b[1]<=b[3]*1.005&&b[2]<=b[3]*1.005)return`Op ${exName(n)} zie ik 3 trainingen geen vooruitgang. Opties: andere herhalingsreeks (bv. 6–8), een lichtere week, of tijdelijk een alternatief.`;return null}
-function recomputePRs(){const best={};const ws=S.workouts.filter(w=>real(w)&&!w.test).sort((a,b)=>a.date.localeCompare(b.date));
+function recomputePRs(){const best={};const ws=S.workouts.filter(w=>real(w)&&!w.test&&!w.recovery).sort((a,b)=>a.date.localeCompare(b.date));
   for(const w of ws){w.prs=[];for(const e of w.exercises){if(e.ex==null)continue;const sets=e.sets.filter(s=>s.done&&s.type!=='w'&&s.reps>0);if(!sets.length)continue;
     const b=best[e.ex]||(best[e.ex]={w:0,reps:0,e1:0});const mw=Math.max(...sets.map(eff)),mr=Math.max(...sets.map(s=>s.reps)),me=Math.max(...sets.map(s=>e1rm(eff(s),s.reps)));
     const first=b.e1===0;if(!first){if(mw>b.w+0.01)w.prs.push({ex:e.ex,k:'Zwaarste weerstand',v:fmtKg(mw)});if(mr>b.reps)w.prs.push({ex:e.ex,k:'Meeste herhalingen',v:mr+' reps'});if(me>b.e1+0.01&&!(mw>b.w+0.01))w.prs.push({ex:e.ex,k:'Beste prestatie-index',v:kg(me)})}
@@ -616,8 +616,9 @@ const PAIN_AREAS=['Nek','Schouders','Bovenrug','Onderrug','Borst','Buik','Armen'
 const PAIN_TYPES=['Stijfheid','Spierpijn','Scherpe pijn','Uitstralende pijn','Overig'];
 function painLast(){return Array.isArray(S.painLog)&&S.painLog.length?S.painLog[S.painLog.length-1]:null}
 function painMode(p=painLast()){
-  if(!p||!p.score||!p.areas.length)return 'normal';
+  if(!p)return 'normal';
   if(p.flags)return 'urgent';
+  if(!p.score||!p.areas.length)return 'normal';
   if(p.date.slice(0,10)!==localISO().slice(0,10))return 'review';
   if(p.score>=4||p.worse||p.rest||['Scherpe pijn','Uitstralende pijn','Overig'].includes(p.kind)||!p.motion)return 'rest';
   return p.areas.every(a=>['Nek','Schouders'].includes(a))?'light':'rest';
@@ -654,9 +655,9 @@ function painSave(clear=false){
  if(!clear&&['flags','worse','rest','motion'].some(k=>typeof d[k]!=='boolean')){toast('Beantwoord eerst de vier veiligheidsvragen.');return}
  if(clear&&d.flags){toast('Bij alarmsignalen: laat je direct beoordelen.');return}
  const p=clear?{date:localISO(),areas:[],score:0,kind:'Geen klachten',side:'',since:'',flags:false,worse:false,rest:false,motion:true}:{date:localISO(),areas:[...d.areas],score:d.score,kind:d.kind,side:d.side,since:d.since,flags:d.flags,worse:d.worse,rest:d.rest,motion:d.motion};
- if(!Array.isArray(S.painLog))S.painLog=[];S.painLog.push(p);S.painLog=S.painLog.slice(-365);
+ if(!Array.isArray(S.painLog))S.painLog=[];S.painLog.push(p);S.painLog=S.painLog.slice(-365);if(p.score)S.ui.motivHTML=null;
  if(S.active&&p.score){S.active.painStop=true;S.active.pausedAt=S.active.pausedAt||Date.now();S.rest=null;closeAlarm();laEndRest();wake(false)}
- saveNow();closeSheet();render();sheet('<h2>Advies van Sophie</h2><p>'+esc(painMessage())+'</p>'+(S.active&&S.active.painStop?'<p>Je training is gepauzeerd. Rond de geregistreerde sets af via Klaar; start vandaag niet opnieuw als de klachten toenemen.</p>':'')+'<button class="btn pri full" data-a="close">Sluiten</button>');
+ save();saveNow();closeSheet();render();sheet('<h2>Advies van Sophie</h2><p>'+esc(painMessage())+'</p>'+(S.active&&S.active.painStop?'<p>Je training is gepauzeerd. Rond de geregistreerde sets af via Klaar; start vandaag niet opnieuw als de klachten toenemen.</p>':'')+'<button class="btn pri full" data-a="close">Sluiten</button>');
 }
 function painHistory(){const log=Array.isArray(S.painLog)?S.painLog:[];sheet('<h2>Klachtenhistorie</h2><div class="small mut">Laatste 30 meldingen · '+log.length+' bewaard in je profiel.</div><div class="list">'+log.slice(-30).reverse().map(p=>'<div class="li"><div class="grow"><b>'+esc(p.score?p.areas.join(', ')+' · '+p.score+'/10':'Geen klachten')+'</b><div class="small mut">'+fmtDate(p.date,true)+' · '+esc(p.kind)+(p.side?' · '+esc(p.side):'')+'</div></div></div>').join('')+(log.length?'':'<p class="mut">Nog geen meldingen.</p>')+'</div>')}
 function painGuard(){const m=painMode();if(m==='normal')return false;if(m==='light')return false;toast(painMessage(m),6500);painOpen();return true}
@@ -767,7 +768,7 @@ function soLine(n,item){const p=lastPerf(n);if(!p)return null;const {top,at}=top
   if(p.ref)return`Volgens je referentieschema van ${fmtDate(p.w.date)} deed je op de ${nm} ${p.sets.length} sets van ${at[0].reps} met ${kg(top)} kilo. Vandaag leggen we je eerste echte meting vast.`;
   return`Bij je laatste geregistreerde ${nm} deed je ${p.sets.length} sets van ${at.map(s=>s.reps).join('/')} herhalingen met ${kg(top)} kilo. We gaan kijken of je dit vandaag kunt verbeteren.`}
 function answer(q){const t=q.toLowerCase().replace(/[?!]/g,' ').replace(/\.(\s|$)/g,' ').replace(/\s+/g,' ').trim();const a=S.active;const ci=curExIdx();const ce=a&&ci>=0?a.exercises[ci]:null;let m;
-  if(painMode()!=='normal'&&/pijn|herstel|stijf|train|schema|plan|volgende oefening|vandaag/i.test(t))return painMessage();
+  if(painMode()!=='normal'&&/pijn|herstel|stijf|train|schema|plan|volgende oefening|vandaag|ski|wintersport|\d{2}\s*min/i.test(t))return painMessage();
   if(/pijn|stijf|klachten/.test(t)){setTimeout(()=>painOpen(),200);return 'Vertel me waar je klachten hebt via de herstelcheck.'}
   if(/^(hoi|hallo|hey|goedemorgen|goedemiddag|goedenavond)/.test(t))return`Hoi ${S.profile.name}! Vraag me naar je volgende oefening, je vorige prestatie, of zeg "registreer 12 herhalingen met 35 kilo".`;
   const lg=parseLog(t);if(lg){if(!ce)return'Er loopt geen actieve training. Start eerst een training.';const j=ce.sets.findIndex(s=>!s.done&&!s.skip);const s=ce.sets[j];s.w=lg.w;s.reps=lg.reps;if(!markDone(ci,j,true))return'Dat lukte niet.';return`Genoteerd: set ${j+1} van ${exName(ce.ex)}, ${lg.reps} herhalingen met ${kg(lg.w)} kilo.`}
@@ -863,7 +864,7 @@ function startWorkout(key,opts={}){if(S.active){toast('Er loopt al een training.
   const recov=rec();let items=painItems(opts.items||buildItems(key,{minutes:opts.minutes,recov}));
   if(!items.length){toast('Geen passende oefeningen. Kies herstel of een ander schema.',4500);if(painMode()!=='normal')painOpen();return}
   if(painMode()==='light')opts={...opts,copyFrom:null};
-  const w={id:uid(),date:localISO(),name:opts.name||(S.plans[key]?S.plans[key].name:'Training')+(opts.minutes?` (${opts.minutes} min)`:''),planKey:key&&S.plans[key]?key:null,source:'app',startedAt:Date.now(),pausedMs:0,pausedAt:null,checkin:recov,exercises:[]};
+  const w={id:uid(),date:localISO(),name:opts.name||(S.plans[key]?S.plans[key].name:'Training')+(opts.minutes?` (${opts.minutes} min)`:''),planKey:key&&S.plans[key]?key:null,source:'app',startedAt:Date.now(),pausedMs:0,pausedAt:null,checkin:recov,recovery:painMode()==='light',exercises:[]};
   S.active=w;
   w.exercises=items.map(it=>{const adv=opts.copyFrom?null:advise(it,recov);const cp=opts.copyFrom&&opts.copyFrom[it.ex];
     return{ex:it.ex,item:{sets:it.sets,lo:it.lo,hi:it.hi,rest:it.rest,rir:it.rir??2,note:it.note||''},adv,note:'',superset:false,sets:Array.from({length:it.sets},(_,j)=>cp&&cp[j]?{type:cp[j].type||'n',w:cp[j].w,wR:cp[j].wR??null,reps:null,ph:cp[j].reps,rir:null,done:false}:newSet(adv,j))}});
@@ -876,7 +877,7 @@ function markDone(i,j,val){const a=S.active;const e=a.exercises[i],s=e.sets[j];i
     const nx=a.exercises[i+1];
     if(e.superset&&nx&&!lastOfEx){/* superset: geen rust tussen A en B */}else if(s.type!=='w'||true){startRest(s.type==='w'?45:(pref(e.ex).rest||e.item.rest||90))}
     if(lastOfEx){const at=e.sets.filter(x=>x.done&&x.type!=='w');const hit=at.length&&at.every(x=>x.reps>=e.item.hi);
-      let msg=hit?'Je hebt bij alle sets je doel gehaald. Volgende keer verhogen we de weerstand.':'';
+      let msg=hit&&!a.recovery?'Je hebt bij alle sets je doel gehaald. Volgende keer verhogen we de weerstand.':'';
       if(nx){const t=transition(cfgAt(i),nx.ex);if(!t.changes.length&&!t.unknown)msg+=(msg?' ':'')+'Je kunt alles laten zitten. '+exName(nx.ex)+' gebruikt dezelfde instelling.';else if(t.changes.length)msg+=(msg?' ':'')+'Voor '+exName(nx.ex)+': '+t.changes.join(', ').toLowerCase()+'.'}
       else msg+=(msg?' ':'')+'Dat was de laatste oefening. Rond je training af.';
       if(msg){toast(msg,5000);speak(msg)}}
@@ -886,7 +887,7 @@ function cfgAt(i){const a=S.active;let cur=startCfg();for(let k=0;k<=i;k++)cur=t
 function laEndRest(){if(window.HEALTH&&HEALTH.liveEnd)HEALTH.liveEnd('taurus_rust')}
 function startRest(sec){S.rest={end:Date.now()+sec*1000,total:sec};save();renderRest();if(window.HEALTH&&HEALTH.liveStart)HEALTH.liveStart('taurus_rust',{rest:true,title:'Rust',message:'Volgende set zo meteen',short:mmss(sec),secs:sec,icon:'mdi:dumbbell',color:'#a5b4fc'})}
 function finishWorkout(){const a=S.active;if(!a)return;const end=Date.now();const paused=a.pausedMs+(a.pausedAt?end-a.pausedAt:0);
-  const w={id:a.id,date:a.date,start:a.startedAt,end,name:a.name,planKey:a.planKey,source:'app',test:!!a.test,durationMin:Math.max(1,Math.round((end-a.startedAt-paused)/6e4)),checkin:a.checkin,notes:a.notes||'',
+  const w={id:a.id,date:a.date,start:a.startedAt,end,name:a.name,planKey:a.planKey,source:'app',test:!!a.test,recovery:!!(a.recovery||a.painStop),durationMin:Math.max(1,Math.round((end-a.startedAt-paused)/6e4)),checkin:a.checkin,notes:a.notes||'',
     exercises:a.exercises.map(e=>({ex:e.ex,note:e.note,superset:e.superset,sets:e.sets.filter(s=>s.done).map(s=>({type:s.type,w:s.w,wR:s.wR,reps:s.reps,rir:s.rir,done:true}))})).filter(e=>e.sets.length)};
   S.active=null;if(S.rest)laEndRest();S.rest=null;wake(false);if(!w.exercises.length){save();render();toast('Training verwijderd (geen voltooide sets).');return}
   S.workouts.push(w);recomputePRs();save();snapshot('training');render();renderRest();showSummary(w.id);if((w.prs||[]).length&&!w.test)setTimeout(confetti,350);if(window.HEALTH){HEALTH.pushState();HEALTH.haBackup(true);if(!w.test)setTimeout(()=>HEALTH.linkWorkout(w),60000)}}
@@ -895,7 +896,7 @@ function summaryText(w){const lines=[],better=[],worse=[];
     const cb=Math.max(...cur.map(s=>e1rm(eff(s),s.reps)));if(prev){const pb=Math.max(...prev.sets.map(s=>e1rm(eff(s),s.reps)));if(cb>pb*1.01)better.push(exName(e.ex));else if(cb<pb*0.97)worse.push(exName(e.ex))}}
   const L={};w.exercises.forEach(e=>{const X=EXM[e.ex];if(X)X.prim.forEach(m=>L[m]=(L[m]||0)+e.sets.length)});
   const next=w.exercises.filter(e=>e.ex!=null).map(e=>{const it=e.item||{sets:e.sets.length,lo:8,hi:12};const pl=S.plans[w.planKey];const pi=pl&&pl.items.find(x=>x.ex===e.ex);return{ex:e.ex,a:advise(pi||{ex:e.ex,sets:e.sets.length,lo:8,hi:12})}}).filter(x=>x.a.kind==='up');
-  return{better,worse,prs:w.prs||[],muscles:Object.keys(L).map(m=>MUS[m]),next}}
+  return{better:w.recovery?[]:better,worse:w.recovery?[]:worse,prs:w.prs||[],muscles:Object.keys(L).map(m=>MUS[m]),next:w.recovery?[]:next}}
 
 /* ---------------- WAKE LOCK / TIMERS ---------------- */
 let wl=null;async function wake(on){try{if(on&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen')}else if(!on&&wl){await wl.release();wl=null}}catch(e){}}
@@ -914,8 +915,9 @@ function coachState(){const ws=S.workouts.filter(real).sort((a,b)=>b.date.locale
   let msg;if(trainedToday)msg='Vandaag al getraind. Goed bezig!';else if(done>=goal)msg=`Weekdoel gehaald (${done}/${goal}). Een extra training mag, rust ook.`;
   else if(gap!=null&&gap>=14)msg=`Welkom terug! Begin rustig met ${P.name.split(' — ')[0]}, ca. ${est} minuten. Ik houd de weerstand voorzichtig.`;else if(gap!=null&&gap>=4)msg=`Al ${gap} dagen geen training. Vanavond ${P.name.split(' — ')[0]}? Ca. ${est} minuten.`;
   else msg=`Vanavond ${P.name}? Ca. ${est} minuten. Nog ${goal-done} van ${goal} deze week.`;
-  return{state:lastD||'geen',last_workout:lastD,week_done:done,week_goal:goal,next_plan:P.name,next_minutes:est,due,trained_today:trainedToday,message:msg,gap,key:k}}
-function maybeMotivate(){try{if(S.profile.motiv===false||S.active||!META.current||S.ui.tab==='welkom')return;const today=localISO().slice(0,10);if(S.ui.motivDate===today)return;const c=coachState();
+  if(painMode()!=='normal')msg=painMessage();
+  return{state:lastD||'geen',last_workout:lastD,week_done:done,week_goal:goal,next_plan:P.name,next_minutes:est,due:due&&painMode()==='normal',trained_today:trainedToday,message:msg,gap,key:k}}
+function maybeMotivate(){try{if(painMode()!=='normal'||S.profile.motiv===false||S.active||!META.current||S.ui.tab==='welkom')return;const today=localISO().slice(0,10);if(S.ui.motivDate===today)return;const c=coachState();
   if(c.trained_today)return;const wkKey=wkStart().toISOString();if(!c.due&&!(c.week_done>=c.week_goal&&S.ui.motivGoal!==wkKey))return;
   S.ui.motivDate=today;save();const goalDone=c.week_done>=c.week_goal;if(goalDone)S.ui.motivGoal=wkKey;
   const el=document.createElement('div');el.className='motiv card';el.id='motiv';
@@ -1261,7 +1263,7 @@ function pCal(){const off=S.ui.calOff||0;const now=new Date();const m=new Date(n
 
 /* ---- Coach ---- */
 function vCoach(){const k=S.ui.planKey||'A',P=S.plans[k];const items=buildItems(k);const cp=changePlan(items.map(i=>i.ex));
-  return hdr('Sophie','Je coach · werkt met vaste regels, geen medisch advies')+
+  return hdr('Sophie','Je coach · werkt met vaste regels, geen medisch advies')+painCard()+
   `<div class="card"><div class="soph" style="margin-bottom:12px">${avatar()}<div><b>Sophie</b><div class="small mut">Tekst en spraak in het Nederlands · lokaal, geen betaalde API. Ze ziet je houding niet (geen camera).</div></div></div>
   <div class="chat">${(S.chat.length?S.chat:[{me:0,t:`Hoi ${S.profile.name}, ik ben Sophie. Ik ken je Taurus-oefeningen, je historie en je schema. Vraag me iets of tik op een suggestie.`}]).slice(-30).map(m=>`<div class="${m.me?'me':'so'}"><div class="bubble">${esc(m.t)}</div></div>`).join('')}</div>
   <div class="hscroll" style="margin:10px 0">${['Wat is mijn volgende oefening?','Hoeveel kilo had ik vorige keer?','Welke spieren heb ik deze week getraind?','Training van 30 minuten','Hoeveel sets moet ik nog?','Mijn records'].map(q=>`<button class="chip" data-a="askq" data-q="${esc(q)}">${q}</button>`).join('')}</div>
@@ -1285,6 +1287,7 @@ function vCoach(){const k=S.ui.planKey||'A',P=S.plans[k];const items=buildItems(
 const APPV='3.9.9';
 /* 'Nieuw in deze versie': nieuwste eerst; h = index van het onderwerp in HELP */
 const CHANGES=[
+ {v:'3.9.9',items:[['Herstel & belastbaarheid: interactieve lichaamskaart, pijnscore, klachtenhistorie en aangepaste trainingsopties.',null]]},
  {v:'3.9.8',items:[['Weerstand gaat nu per 2,5 kg (zoals op je Taurus). Aan te passen bij Instellingen → Toestel.',null]]},
  {v:'3.9.7',items:[['3D-animaties voor 14 extra oefeningen die de coach voorstelt (o.a. één-arm press, fly, curl, kickback, rows, deadlift).',1],['Aftellen op je Dynamic Island voor oven en stoomoven (instellen bij Gezondheid → Koppeling beheren).',5]]},
  {v:'3.9.6',items:[['Oven: optie Nagaren aan te vinken, met eigen tijd.',5]]},
@@ -1402,7 +1405,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-a]');if(
   case'painbool':painDraftRead();PAIN_DRAFT[d.k]=d.v==='1';painOpen(false);break;
   case'painsave':painSave(false);break;
   case'painclear':painSave(true);break;
-  case'painlegs':if(painMode()==='light')startWorkout(null,{name:'Lichte benen · herstel',items:[4,8].map(ex=>({ex,sets:2,lo:10,hi:12,rest:90,rir:4}))});break;
+  case'painlegs':if(painMode()==='light')startWorkout(null,{name:'Lichte benen · herstel',items:[4,8].filter(n=>!pref(n).avoid).map(ex=>({ex,sets:2,lo:10,hi:12,rest:90,rir:4}))});break;
   case'home':S.ui.tab='home';save();render();window.scrollTo(0,0);break;
   case'area':S.ui.tab=d.k;save();render();window.scrollTo(0,0);if(d.k==='voeding'&&window.VOED)VOED.autoSync();break;
   case'tab':S.ui.tab=d.k;if(d.p)S.ui.prog=d.p;save();render();window.scrollTo(0,0);break;
@@ -1421,7 +1424,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-a]');if(
   case'ci':{const c=S.checkin&&S.checkin.date===localISO().slice(0,10)?S.checkin:{date:localISO().slice(0,10),energy:3,sore:2,sleep:3,minutes:+S.profile.minutes||60};c[d.f]=+d.v;S.checkin=c;save();render();break}
   case'done':{const s=A.exercises[I].sets[J];markDone(I,J,!s.done);break}
   case'kgd':{const s=A.exercises[I].sets[J];const st=+S.profile.step||2.5;const base=s.w!=null?s.w:(A.exercises[I].adv&&A.exercises[I].adv.w)||0;s.w=Math.max(0,r2(base+st*(+d.d)));save();const inp=document.querySelector(`input[data-f="w"][data-i="${I}"][data-j="${J}"]`);if(inp)inp.value=kg(s.w);break}
-  case'useprev':{const p=lastPerf(A.exercises[I].ex,A.id);const pv=p&&p.sets[J];if(pv){const s=A.exercises[I].sets[J];s.w=eff(pv);s.reps=pv.reps;save();updCard(I)}break}
+  case'useprev':{if(A.recovery||A.painStop){toast('Kies in herstelmodus zelf een zeer lichte weerstand.');break}const p=lastPerf(A.exercises[I].ex,A.id);const pv=p&&p.sets[J];if(pv){const s=A.exercises[I].sets[J];s.w=eff(pv);s.reps=pv.reps;save();updCard(I)}break}
   case'addset':{if(A.painStop||painMode()!=='normal'){toast('Extra sets uitgeschakeld in herstelmodus.');break}const e=A.exercises[I];const l=e.sets[e.sets.length-1];e.sets.push({type:'n',w:l?l.w:null,wR:l?l.wR:null,reps:null,ph:l?(l.reps||l.ph):e.item.lo,rir:null,done:false});save();updCard(I);break}
   case'setmenu':{const s=A.exercises[I].sets[J];sheet(`<h2>Set ${J+1}</h2><label class="lb">Type</label><div class="dial">${[['n','Normaal'],['w','Opwarm'],['d','Drop'],['f','Falen']].map(([k,l])=>`<button class="${s.type===k?'on':''}" data-a="settype" data-i="${I}" data-j="${J}" data-k="${k}">${l}</button>`).join('')}</div>
     <label class="lb">RIR (herhalingen over)</label><div class="dial">${[0,1,2,3,4].map(v=>`<button class="${s.rir===v?'on':''}" data-a="setrir" data-i="${I}" data-j="${J}" data-v="${v}">${v}${v===4?'+':''}</button>`).join('')}</div>
